@@ -1156,7 +1156,10 @@ function aplicarCambio_(tabla, ev) {
   }
   var row = ev.new || {};
   if (Number(row.pos) > st.maxPos) st.maxPos = Number(row.pos);
-  var fila = st.cab.map(function (col) { return dbACelda_(row[col]); });
+  // ⚠️ Supabase no manda las columnas largas que no han cambiado (p. ej. notas de más de ~2 KB):
+  // si una columna no viene en el aviso, se conserva la que ya teníamos (si no, la nota se quedaría vacía)
+  var i0 = busca(String(row[pk] == null ? '' : row[pk]).trim()), prev = i0 >= 0 ? st.rows[i0] : null;
+  var fila = st.cab.map(function (col, n) { return (prev && !(col in row)) ? prev[n] : dbACelda_(row[col]); });
   var o = dbFilaABase_(nombre, st.cab, fila); if (!o) return false;
   var k = o[pk], ser = JSON.stringify(o);
   if (st.orig[k] === ser) return false;      // es lo que acabamos de guardar nosotros
