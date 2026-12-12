@@ -2,6 +2,8 @@
 //   node build.js [carpeta de la Lista]
 // Genera index.html, servidor.js y arranque.js. Si algo del original ha cambiado y no encaja, para con un aviso.
 'use strict';
+// Las librerías (supabase.js) se sirven desde este repo, no desde cdn.jsdelivr.net:
+// algunos operadores españoles bloquean jsDelivr y la web no abría. Su huella SRI está en las etiquetas <script>.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const B = __dirname;
 const SRC = path.resolve(process.argv[2] || path.join(B, '..', 'lista-compra'));
@@ -42,7 +44,7 @@ h = rep(h, '<base target="_top">\n<meta charset="utf-8">', `<meta charset="utf-8
 .entrada .google{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e3e8e0;border-radius:12px;padding:12px 20px;font-weight:600;font-size:15px;box-shadow:0 2px 8px #0001;cursor:pointer;color:#1d2a1f}
 .entrada .sec{background:none;border:1px solid #e3e8e0;border-radius:10px;padding:8px 14px;cursor:pointer}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"></script>
 <script src="servidor.js?v=${v}"></script>
 <script src="arranque.js?v=${v}"></script>`);
 h = rep(h, '</head>\n<body>', '</head>\n<body>\n<div class="entrada" id="entrada"><div style="font-size:54px">🛒</div><h1>Lista de la compra</h1><p>Cargando…</p></div>');
