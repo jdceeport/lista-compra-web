@@ -11,6 +11,21 @@ let ok = 0;
 const paso = async (txt, fn) => { await fn(); ok++; console.log('✅ ' + txt); };
 const limpio = x => { const o = JSON.parse(JSON.stringify(x === undefined ? null : x)); if (o && typeof o === 'object') delete o.ver; return o; };
 
+/* compra_sync y compra_guardar, sobre las tablas del simulador (las de verdad están en Supabase) */
+const LOTES = new Set();
+function rpc(supa, fn, b) {
+  const E = esquemaCompra(), hora = new Date().toISOString(), datos = {}, ver = {};
+  if (fn === 'compra_sync') {
+    Object.keys(E).forEach(t => { ver[t] = JSON.stringify(supa.t[t] || []); if (ver[t] !== b.p_ver[t]) datos[t] = JSON.parse(ver[t]).sort((x, y) => (x.pos || 1e12) - (y.pos || 1e12)).map(r => { Object.keys(r).forEach(k => { if (r[k] === null) delete r[k]; }); return r; }); });
+    return { familia: 'Juan Diego', hora, ver, datos, lotes: b.p_lotes.filter(x => LOTES.has(x)) };
+  }
+  b.p_lotes.forEach(l => { if (LOTES.has(l.id)) return; LOTES.add(l.id); l.c.forEach(c => { const pk = E[c.t].pk, T = supa.t[c.t];
+    if (c.n) c.n.forEach(r => { const i = T.findIndex(x => x[pk] === r[pk]); if (i >= 0) T[i] = r; else T.push(r); });
+    else if (c.v) T.forEach(x => { if (c.k.includes(x[pk])) Object.assign(x, c.v); });
+    else supa.t[c.t] = T.filter(x => !c.b.includes(x[pk])); }); });
+  return { hora };
+}
+const calma = () => new Promise(r => setTimeout(r, 40));     // deja que lo guardado por detrás llegue
 function crearWeb(supa) {
   const subidos = [], canales = [];
   let reloj = 0, uuid = 0;
@@ -20,25 +35,25 @@ function crearWeb(supa) {
   const fetchSim = (url, o) => {
     const h = Object.assign({}, o.headers);
     if (h.Authorization !== 'Bearer tk') return Promise.resolve({ status: 401, text: () => Promise.resolve('sin sesión') });
-    h.apikey = 'clave-secreta';                       // el simulador comprueba la clave; aquí da igual cuál
-    const r = supa.fetch(url, { method: o.method, headers: h, payload: o.body });
-    return Promise.resolve({ status: r.getResponseCode(), text: () => Promise.resolve(r.getContentText()) });
+    return Promise.resolve({ status: 200, text: () => Promise.resolve(JSON.stringify(rpc(supa, url.split('/').pop(), JSON.parse(o.body)))) });
   };
   const SB = {
     auth: { getSession: () => Promise.resolve({ data: { session: { access_token: 'tk' } } }) },
-    channel: () => { const c = { on: (a, b, f) => { canales.push(f); return c; }, subscribe: () => c }; return c; },
+    channel: () => { const c = { on: (a, b, f) => { canales.push(f); return c; }, subscribe: () => c }; return c; }, removeChannel: () => {},
     storage: { from: b => ({
       upload: (ruta) => { subidos.push(b + '/' + ruta); return Promise.resolve({ data: {}, error: null }); },
       getPublicUrl: (ruta) => ({ data: { publicUrl: 'https://abcdef.supabase.co/storage/v1/object/public/' + b + '/' + ruta } }) }) },
     functions: { invoke: (n, o) => Promise.resolve({ data: { resultado: 'https://img/' + encodeURIComponent(o.body.url) } }) }
   };
   const ctx = vm.createContext({ fetch: fetchSim, console, JSON, Math, Date: FDate, Object, Array, String, Number, RegExp, Error, Proxy, Intl, Promise,
-    parseFloat, isNaN, Map, Set, encodeURIComponent, setTimeout, clearTimeout, atob: s => Buffer.from(s, 'base64').toString('binary'),
+    parseFloat, isNaN, Map, Set, encodeURIComponent, setTimeout, clearTimeout, setInterval: () => 0, Infinity, atob: s => Buffer.from(s, 'base64').toString('binary'),
     Blob: class { constructor(p) { this.p = p; } }, Uint8Array,
     crypto: { randomUUID: () => { uuid++; return ('a' + ('00000' + uuid.toString(16)).slice(-6) + '0') + '-0000-4000-8000-000000000000'; } } });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'servidor.js'), 'utf8') + '\n;this.SERVIDOR = SERVIDOR;', ctx, { filename: 'servidor.js' });
-  ctx.SERVIDOR.iniciar({ url: 'https://abcdef.supabase.co', key: 'pub' }, SB, () => {});
-  const llamar = (fn, ...args) => ctx.SERVIDOR.llamar(fn, JSON.parse(JSON.stringify(args)));
+  ctx.SERVIDOR.iniciar({ url: 'https://abcdef.supabase.co', key: 'pub' }, SB, { lista: () => listo() });
+  let listo; const lista = new Promise(r => { listo = r; });
+  ctx.SERVIDOR.conectar('yo');
+  const llamar = async (fn, ...args) => { await lista; return ctx.SERVIDOR.llamar(fn, JSON.parse(JSON.stringify(args))); };
   return { llamar, subidos, ctx, fijarReloj };
 }
 
@@ -91,6 +106,7 @@ function crearWeb(supa) {
     });
   }
   await paso('lo guardado está de verdad en Supabase: otra web que entra ve lo mismo', async () => {
+    await calma(); assert.strictEqual(W.ctx.SERVIDOR.estado().pendientes, 0);
     const W2 = crearWeb(supa);
     assert.deepStrictEqual(await todo(W2), await todo(A));
     assert.ok(supa.t.compra_productos.some(x => x.nombre === 'Yogur griego' && x.quien === 'Alba'));
@@ -122,7 +138,7 @@ function crearWeb(supa) {
       cuando: '1797091201000', stock: null, minimo: null, ideal: null, nivel: null, reponer: null, pos: 99 };
     supa.t.compra_productos.push(fila);
     assert.ok(W.ctx.SERVIDOR._prueba.aplicarCambio('compra_productos', { eventType: 'INSERT', new: fila }));
-    let d = await W.llamar('getData', '');
+    let d = await W.llamar('getData', ''); await calma();
     const n = d.items.find(x => x.id === 'pcook01');
     assert.strictEqual(n.categoria, 'Sin categoría'); assert.strictEqual(n.quien, 'Alba');
     assert.strictEqual(supa.t.compra_productos.find(x => x.id === 'pcook01').categoria, 'Sin categoría');   // la app la arregla, como con la hoja

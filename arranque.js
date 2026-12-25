@@ -39,32 +39,98 @@ function pantallaSinAcceso(email) {
     '<button class="sec" id="bS">Entrar con otra cuenta</button>';
   $w('bS').onclick = function () { SBC.auth.signOut().then(function () { location.href = location.origin + location.pathname; }); };
 }
-/* Algo ha cambiado fuera (otro de casa, Claude, Cooking…): la lista se pide otra vez (si no estás guardando algo) */
-function refrescoDeFuera() { if (typeof refresh === 'function') refresh(); }
+/* Algo ha cambiado fuera (otro de casa, Claude, Cooking…): se vuelve a pintar con lo que ya hay en memoria */
+function refrescoDeFuera(tablas) {
+  if (typeof refresh === 'function') refresh();
+  if (typeof prCargar === 'function' && (tablas.Precios || tablas.Tickets || tablas.Marcas || tablas.Tiendas)) prCargar();
+}
+
+/* ---------- 📴 Aviso de conexión: una barra fina bajo las pestañas ---------- */
+var RED_ = { mala: 0, pend: 0, hubo: 0, nueva: false, t: null };
+function pintaBarra() {
+  var b = $w('redbar'), txt = '';
+  if (!b) { if (!$w('top')) return; b = document.createElement('div'); b.id = 'redbar'; b.onclick = function () { if (RED_.nueva && !RED_.mala) location.reload(); else SERVIDOR.volver(0); }; $w('top').appendChild(b); }
+  if (RED_.mala && Date.now() - RED_.mala > 2400) txt = '📴 Sin conexión' + (RED_.pend ? ' · ' + RED_.pend + (RED_.pend === 1 ? ' cambio guardado aquí' : ' cambios guardados aquí') + ', se envía' + (RED_.pend === 1 ? '' : 'n') + ' solo' + (RED_.pend === 1 ? '' : 's') : ' · puedes seguir usando la lista');
+  else if (RED_.nueva) txt = '🔄 Hay una versión nueva · toca para actualizar';
+  if (b.textContent !== txt) { b.textContent = txt; b.className = txt ? 'on' : ''; if (typeof ajustarTop === 'function') ajustarTop(); }
+}
+function alEstado(e) {
+  RED_.pend = e.pendientes;
+  if (e.sinRed) { if (!RED_.mala) { RED_.mala = Date.now(); setTimeout(pintaBarra, 2500); } if (RED_.pend) RED_.hubo = RED_.pend; }
+  else if (!e.pendientes && RED_.mala) {
+    if (RED_.hubo && Date.now() - RED_.mala > 2400 && typeof toast === 'function') toast(RED_.hubo === 1 ? '✅ Enviado el cambio que tenías pendiente' : '✅ Enviados los ' + RED_.hubo + ' cambios que tenías pendientes');
+    RED_.mala = 0; RED_.hubo = 0;
+  }
+  // ⟳ solo si tarda: lo normal es que ni se vea
+  clearTimeout(RED_.t); if (!e.pendientes) { if ($w('sync')) $w('sync').textContent = ''; } else RED_.t = setTimeout(function () { if ($w('sync')) $w('sync').textContent = '⟳'; }, 1200);
+  pintaBarra();
+}
+
+/* La sesión guardada en el dispositivo (para abrir al momento, sin esperar a la red) */
+function sesionLocal() { try { var s = JSON.parse(localStorage.getItem('lista-auth') || 'null'); return s && s.refresh_token && s.user ? s : null; } catch (e) { return null; } }
+
+var ABIERTA_ = false;
+function abreApp() {
+  if (ABIERTA_) return; ABIERTA_ = true;
+  $w('entrada').style.display = 'none';
+  if (location.search) history.replaceState(null, '', location.pathname);
+  ABRIR_();
+}
+/* La primera vez, «¿quién eres?» ya viene contestado por la cuenta con la que has entrado */
+function ponPersona(familia) {
+  try {
+    if (!localStorage.getItem('lc_yo') && PERSONA_DE[familia]) {
+      localStorage.setItem('lc_yo', PERSONA_DE[familia]); YO = PERSONA_DE[familia];
+      if ($w('wmask')) $w('wmask').classList.remove('on');
+      if (typeof pintaYo === 'function') pintaYo();
+    }
+  } catch (e) {}
+}
 
 // Arranca cuando la página ya está montada (los scripts de la página ya han corrido y han dejado sus llamadas en espera)
 document.addEventListener('DOMContentLoaded', function arrancarWeb() {
-  SERVIDOR.iniciar({ url: SB_URL, key: SB_KEY }, SBC, refrescoDeFuera);
-  SBC.auth.getSession().then(function (r) {
-    var s = r.data && r.data.session;
-    if (!s) { pantallaEntrar(); return; }
-    SBC.rpc('mt_familia').then(function (x) {
-      var nombre = x && !x.error ? x.data : null;
-      if (!nombre) { pantallaSinAcceso(s.user && s.user.email); return; }
-      // La primera vez, «¿quién eres?» ya viene contestado por la cuenta con la que has entrado
-      try {
-        if (!localStorage.getItem('lc_yo') && PERSONA_DE[nombre]) {
-          localStorage.setItem('lc_yo', PERSONA_DE[nombre]); YO = PERSONA_DE[nombre];
-          if ($w('wmask')) $w('wmask').classList.remove('on');
-          if (typeof pintaYo === 'function') pintaYo();
-        }
-      } catch (e) {}
-      $w('entrada').style.display = 'none';
-      if (location.search) history.replaceState(null, '', location.pathname);
-      ABRIR_();
+  var local = sesionLocal(), correo = local && local.user.email;
+  SERVIDOR.iniciar({ url: SB_URL, key: SB_KEY }, SBC, {
+    cambio: refrescoDeFuera, estado: alEstado,
+    lista: function (familia) { ponPersona(familia); abreApp(); },
+    fallo: function (e) { if (typeof toast === 'function') toast('⚠️ Un cambio no se ha podido guardar'); console.error(e); },
+    sinAcceso: function () { SERVIDOR.olvidar(); pantallaSinAcceso(correo); }
+  });
+  // 1) Al momento, con lo que hay guardado en el dispositivo   2) por detrás, lo que haya cambiado
+  var copia = local ? SERVIDOR.abrirCopia(local.user.id) : Promise.resolve(false);
+  copia.then(function (hay) {
+    if (hay) abreApp();
+    var lento = setTimeout(function () { if (!ABIERTA_ && local) $w('entrada').querySelector('p').textContent = 'Sin conexión o muy lenta. La lista se abrirá sola en cuanto responda.'; }, 7000);
+    return SBC.auth.getSession().then(function (r) {
+      var s = r.data && r.data.session;
+      if (!s && !(local && sesionLocal())) { clearTimeout(lento); pantallaEntrar(); return; }
+      s = s || local; correo = s.user.email;
+      if (local && s.user.id !== local.user.id) { location.reload(); return; }
+      SERVIDOR.conectar(s.user.id);
     });
   });
-  SBC.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') pantallaEntrar(); });
-  var oculta = 0;   // si la página ha estado un buen rato en segundo plano, se lee todo fresco al volver
-  document.addEventListener('visibilitychange', function () { if (document.hidden) oculta = Date.now(); else if (oculta && Date.now() - oculta > 5 * 60000) { SERVIDOR.viejo(); refrescoDeFuera(); } });
+  SBC.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') { SERVIDOR.olvidar(); pantallaEntrar(); } });
+
+  var oculta = 0, comprobada = Date.now();
+  var vuelve = function () {
+    if (document.hidden) { oculta = Date.now(); SERVIDOR.guardaYa(); return; }
+    var fuera = oculta ? Date.now() - oculta : 0; oculta = 0;
+    SERVIDOR.volver(fuera);
+    if (Date.now() - comprobada > 30 * 60000) { comprobada = Date.now(); fetch(location.pathname, { cache: 'no-cache' }).catch(function () {}); }   // ¿versión nueva? (sw.js avisa)
+  };
+  document.addEventListener('visibilitychange', vuelve);
+  addEventListener('pagehide', function () { SERVIDOR.guardaYa(); });
+  addEventListener('pageshow', function (e) { if (e.persisted) SERVIDOR.volver(60000); });
+  addEventListener('online', function () { SERVIDOR.volver(60000); });
+
+  // La app, guardada en el dispositivo (sw.js): abre al momento y también sin conexión
+  if ('serviceWorker' in navigator) {
+    var tocado = false; addEventListener('pointerdown', function () { tocado = true; }, { once: true, capture: true });
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      if (!e.data || e.data.tipo !== 'nueva') return;
+      if (!tocado && performance.now() < 8000 && !document.querySelector('.mask.on') && document.activeElement === document.body) { location.reload(); return; }
+      RED_.nueva = true; pintaBarra();
+    });
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
 });

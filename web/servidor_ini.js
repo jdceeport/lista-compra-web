@@ -10,10 +10,6 @@ var SERVIDOR = (function () {
 
 var CONF = { url: '', key: '' };
 var SB = null;                 // cliente de supabase-js (sesión, tiempo real, archivos y funciones)
-var SALIDA_ = [];              // peticiones a Supabase pendientes de enviar (las prepara dbFlush_)
-var FILAS_ = {};               // filas recién descargadas de Supabase, aún sin convertir
-var VIEJO_ = false;            // hay que volver a descargar todo antes de la próxima operación
-var AL_CAMBIAR_ = null;        // la página quiere saber cuándo llega algo de fuera (otro de casa, Claude, Cooking…)
 
 /* ---------------- Lo justo de Apps Script para que el código funcione aquí ---------------- */
 var FMT_ = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });

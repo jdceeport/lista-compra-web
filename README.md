@@ -14,3 +14,10 @@ Entran Juan Diego, Toñi, Alba y Sofía con su cuenta de Google (lo decide Supab
 - Fotos nuevas de productos: cajón público `compra-fotos` de Supabase Storage. Las antiguas siguen en Drive.
 - Los tickets digitales de Mercadona los sigue importando cada noche la app de Apps Script (con USAR_SUPABASE = si escribe en Supabase).
 - Pruebas: `node pruebas/probar-web.js` (comparan la web con la app de Apps Script).
+
+## Velocidad, tiempo real y sin conexión (25/12/2026)
+
+- La app abre con la copia guardada en el dispositivo (`sw.js` para la página, IndexedDB `lista-compra` para los datos) y después trae solo las tablas que hayan cambiado (`compra_sync`).
+- Cada cambio se ve al instante y se envía por detrás (`compra_guardar`): solo las columnas cambiadas, una sola vez aunque se corte la conexión (tabla `compra_lotes`). Si otro ha tocado a la vez la cantidad, el stock o el estado, la base de datos avisa del choque y la operación se repite sobre lo nuevo.
+- Las explicaciones están al principio de `web/servidor_fin.js`.
+- Pruebas: `node pruebas/probar-web.js` (mismo resultado que Apps Script) y `node pruebas/probar-sync.js [partidas] [semilla]` (varios móviles, cortes y cierres al azar).

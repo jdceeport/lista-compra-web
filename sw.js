@@ -2,7 +2,7 @@
    - La página se sirve al momento desde la copia guardada y, a la vez, se mira en GitHub Pages si hay una versión nueva.
      Si la hay, se guardan primero sus archivos y después la página (nunca queda a medias) y se avisa a la app.
    - Los datos (Supabase) y las fotos no pasan por aquí. */
-var CACHE = 'lista-prueba-v1';
+var CACHE = 'lista-compra-v1';
 var BASE = new URL('./', self.location.href).href;
 var ARCHIVOS = /(?:src|href)="((?:supabase|servidor|arranque)\.js[^"]*|icon\.svg|manifest\.json)"/g;
 var numero = function (t) { var m = t.match(/\/\*build:(\d+)\*\//); return m ? m[1] : ''; };
@@ -31,7 +31,7 @@ function actualiza() {
 self.addEventListener('install', function (e) { self.skipWaiting(); e.waitUntil(actualiza()); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k.indexOf('lista-prueba-') === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(ks.filter(function (k) { return k.indexOf('lista-compra-') === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('fetch', function (e) {
