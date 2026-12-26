@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script>/*build:1798196380*/(function(){try{var B="1798196380";if("serviceWorker" in navigator)return;fetch(location.pathname,{cache:"no-cache"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/\/\*build:(\d+)\*\//);if(m&&m[1]!==B&&sessionStorage.getItem("lc_rec")!==m[1]){sessionStorage.setItem("lc_rec",m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
+<script>/*build:1798309323*/(function(){try{var B="1798309323";if("serviceWorker" in navigator)return;fetch(location.pathname,{cache:"no-cache"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/\/\*build:(\d+)\*\//);if(m&&m[1]!==B&&sessionStorage.getItem("lc_rec")!==m[1]){sessionStorage.setItem("lc_rec",m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
 <meta charset="utf-8">
 <title>Lista de la compra</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
@@ -19,13 +19,12 @@
 <script src="servidor.js?v=a11c7b3c"></script>
 <script src="arranque.js?v=a11c7b3c"></script>
 <style>
+/* Siempre los mismos colores (claros), aunque el móvil esté en modo oscuro */
 :root{
+  color-scheme:only light;
   --bg:#f4f6f1;--card:#ffffff;--ink:#1d2a1f;--muted:#6b776d;--line:#e3e8e0;
   --brand:#2f7d3a;--brand-ink:#fff;--cat:#e6f0e3;--cat-ink:#2a5a31;--danger:#c0392b;--shadow:0 1px 2px rgba(0,0,0,.06);
   --p-urg:#e5484d;--p-nor:#9aa69c;--p-sin:#3b82f6;
-}
-@media (prefers-color-scheme:dark){
-  :root{--bg:#121613;--card:#1b211c;--ink:#e6ece6;--muted:#93a095;--line:#2a332c;--brand:#4caf5c;--brand-ink:#0d130e;--cat:#203024;--cat-ink:#9fd3a7;--shadow:none}
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -918,7 +917,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
 /* ---------- comparador de precios ---------- */
 .prb{display:inline-block;font-size:12px;font-weight:600;border-radius:8px;padding:1px 7px;margin-left:8px;vertical-align:2px;background:var(--line);color:var(--muted)}
 .prb.best{background:#d8f0db;color:#1f6b2a}
-@media (prefers-color-scheme:dark){.prb.best{background:#1f3a24;color:#9fe0a9}}
 #prView{position:fixed;inset:var(--topH,0px) 0 0 0;z-index:15;background:var(--bg);overflow-y:auto;display:none}
 #prView.on{display:block}
 #prView .phead{position:sticky;top:0;z-index:2;background:var(--card);color:var(--ink);border-bottom:1px solid var(--line);padding:8px 12px;display:flex;align-items:center;gap:10px}
@@ -939,7 +937,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
 .ptab td small{display:block;color:var(--muted);font-size:12px;font-weight:400}
 .ptab tr.best td{background:#eef8ef}
 .ptab tr.best td.v{color:#1f6b2a}
-@media (prefers-color-scheme:dark){.ptab tr.best td{background:#1d2c20}.ptab tr.best td.v{color:#9fe0a9}}
 .pmar{padding:6px 14px 10px;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center;border-top:1px solid var(--line)}
 .pmar select{flex:1;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .pbrand{padding:6px 14px;font-size:13px;border-top:1px dashed var(--line);color:var(--ink)}
